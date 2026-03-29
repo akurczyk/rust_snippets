@@ -135,4 +135,84 @@ fn main() {
         *count += 1;
     }
     println!("word freq: {freq:?}");
+
+    // ----------------------------------------------------------------
+    // OWNED vs BORROWED — &str / String, &[T] / Vec<T>
+    // ----------------------------------------------------------------
+
+    // &str  — a borrowed *view* into string data, does not own it
+    // String — owns its data on the heap, can grow/shrink
+    let s_str: &str = "hello";                      // lives in read-only memory, no allocation
+    let s_string: String = String::from("hello");   // heap-allocated, mutable
+    let s_from_owned: &str = &s_string;             // borrow String as &str (deref coercion)
+    let s_from_literal: String = s_str.to_string(); // convert &str → String (allocates)
+    println!("{s_str} | {s_string} | {s_from_owned} | {s_from_literal}");
+
+    // Functions should accept &str when they only need to read:
+    // this works for both string literals AND owned Strings
+    fn shout(s: &str) -> String { s.to_uppercase() }
+    println!("{}", shout("hello"));       // &str literal
+    println!("{}", shout(&s_string));     // &String coerces to &str automatically
+
+    // ----------------------------------------------------------------
+    // ARRAY vs VEC — fixed size vs dynamic size
+    // ----------------------------------------------------------------
+
+    // Array: fixed size, lives on the stack, size is part of the type
+    let arr: [i32; 4] = [1, 2, 3, 4];
+    println!("arr: {:?}, len={}", arr, arr.len());
+
+    // Vec: dynamic size, lives on the heap (ptr + len + capacity)
+    let mut vec: Vec<i32> = vec![1, 2, 3, 4];
+    vec.push(5);   // grows
+    println!("vec: {:?}, len={}, cap={}", vec, vec.len(), vec.capacity());
+
+    // &[T] — a slice: borrowed view over a contiguous sequence
+    // works for BOTH arrays and Vecs
+    let slice_from_arr: &[i32] = &arr;
+    let slice_from_vec: &[i32] = &vec;
+    let slice_partial:  &[i32] = &vec[1..3]; // view into part of the vec
+    println!("slice_from_arr: {:?}", slice_from_arr);
+    println!("slice_from_vec: {:?}", slice_from_vec);
+    println!("slice_partial:  {:?}", slice_partial);  // [2, 3]
+
+    // Functions that accept &[T] work with both arrays and Vecs
+    fn sum(data: &[i32]) -> i32 { data.iter().sum() }
+    println!("sum(arr) = {}", sum(&arr));
+    println!("sum(vec) = {}", sum(&vec));
+
+    // ----------------------------------------------------------------
+    // CLOSURES, MAP, FILTER
+    // ----------------------------------------------------------------
+
+    // Basic closure: anonymous function (Python: lambda x: x * 2)
+    let double = |x: i32| x * 2;
+    println!("double(5) = {}", double(5));
+
+    // map: transform every element  (Python: [x * 2 for x in range(5)])
+    let doubled: Vec<i32> = (0..5).map(|x| x * 2).collect();
+    println!("doubled: {:?}", doubled); // [0, 2, 4, 6, 8]
+
+    // filter: keep elements matching a predicate  (Python: [x for x in range(10) if x % 2 == 0])
+    // .filter() passes &i32 to the closure; |&x| destructures the reference in the argument
+    let evens: Vec<i32> = (0..10).filter(|&x| x % 2 == 0).collect();
+    println!("evens: {:?}", evens); // [0, 2, 4, 6, 8]
+
+    // map + filter chained  (Python: [x*x for x in range(10) if x % 2 == 0])
+    let even_squares: Vec<i32> = (0..10)
+        .filter(|&x| x % 2 == 0)
+        .map(|x| x * x)
+        .collect();
+    println!("even squares: {:?}", even_squares); // [0, 4, 16, 36, 64]
+
+    // Closure capturing a variable from the surrounding scope
+    let threshold = 5;
+    let above: Vec<i32> = (0..10).filter(|&x| x > threshold).collect();
+    println!("above {threshold}: {:?}", above); // [6, 7, 8, 9]
+
+    // filter on a HashMap: collect entries where value satisfies a condition
+    // .iter() yields (&K, &V); |(_, &v)| destructures the &&i32 → i32
+    let grades: HashMap<&str, i32> = HashMap::from([("Alice", 90), ("Bob", 40), ("Carol", 75)]);
+    let passing: HashMap<_, _> = grades.iter().filter(|(_, &v)| v >= 60).collect();
+    println!("passing: {:?}", passing);
 }
